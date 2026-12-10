@@ -215,6 +215,41 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   keyboardType: TextInputType.number,
                 ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HomePage(isOfflineMode: true),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
+                  label: const Text(
+                    'Lanjut Mode Luring (Tanpa Masuk)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.teal,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    side: const BorderSide(color: Colors.teal, width: 1.5),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _login,
@@ -238,6 +273,41 @@ class _LoginPageState extends State<LoginPage> {
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                 ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HomePage(isOfflineMode: true),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
+                  label: const Text(
+                    'Lanjut Mode Luring (Tanpa Masuk)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.teal,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    side: const BorderSide(color: Colors.teal, width: 1.5),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -251,6 +321,41 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const Expanded(child: Divider()),
                   ],
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HomePage(isOfflineMode: true),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
+                  label: const Text(
+                    'Lanjut Mode Luring (Tanpa Masuk)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.teal,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    side: const BorderSide(color: Colors.teal, width: 1.5),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 const SizedBox(height: 24),
                 _buildSocialButton(

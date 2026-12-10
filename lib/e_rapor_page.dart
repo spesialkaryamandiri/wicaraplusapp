@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:wicaraplusapp/connectivity_service.dart';
 import 'package:wicaraplusapp/login_page.dart';
 import 'package:wicaraplusapp/therapy_local_db.dart';
 import 'package:wicaraplusapp/therapy_progress_service.dart';
@@ -13,7 +14,26 @@ class ERaporPage extends StatefulWidget {
 
 class _ERaporPageState extends State<ERaporPage> {
   final TherapyProgressService progressService = TherapyProgressService();
+  final ConnectivityService _connectivity = ConnectivityService.instance;
   bool isSyncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity.addListener(_onConnectivityChanged);
+    _connectivity.startMonitoring();
+  }
+
+  @override
+  void dispose() {
+    _connectivity.removeListener(_onConnectivityChanged);
+    _connectivity.stopMonitoring();
+    super.dispose();
+  }
+
+  void _onConnectivityChanged() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> handleManualSync() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -71,6 +91,26 @@ class _ERaporPageState extends State<ERaporPage> {
       appBar: AppBar(
         title: const Text('E-Rapor Terapi'),
         actions: [
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _connectivity.isOnline
+                    ? Colors.green.shade600
+                    : Colors.orange.shade700,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                _connectivity.isOnline ? 'Daring' : 'Luring',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
           if (isSyncing)
             const Center(
               child: Padding(
@@ -112,6 +152,8 @@ class _ERaporPageState extends State<ERaporPage> {
             return _ReportContent(
               attempts: attempts,
               isGuest: user == null,
+              isOnline: _connectivity.isOnline,
+              onRetryConnection: () => _connectivity.checkNow(),
               onSignInPressed: () async {
                 await Navigator.push(
                   context,
@@ -132,12 +174,16 @@ class _ReportContent extends StatelessWidget {
   const _ReportContent({
     required this.attempts,
     required this.isGuest,
+    required this.isOnline,
+    required this.onRetryConnection,
     required this.onSignInPressed,
     required this.onSyncPressed,
   });
 
   final List<TherapyAttempt> attempts;
   final bool isGuest;
+  final bool isOnline;
+  final VoidCallback onRetryConnection;
   final VoidCallback onSignInPressed;
   final VoidCallback onSyncPressed;
 
@@ -158,8 +204,13 @@ class _ReportContent extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        // Banner Status Mode Luring / Offline
-        if (isGuest)
+        // Banner Status Mode Daring / Luring
+        if (!isOnline)
+          _DeviceOfflineBanner(
+            unsyncedCount: unsyncedCount,
+            onRetryPressed: onRetryConnection,
+          )
+        else if (isGuest)
           _GuestOfflineBanner(onSignInPressed: onSignInPressed)
         else if (unsyncedCount > 0)
           _UnsyncedBanner(
@@ -466,17 +517,75 @@ class _OnlineSyncedBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle_outline, color: Colors.green.shade700, size: 18),
+          Icon(Icons.cloud_done_rounded, color: Colors.green.shade700, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Mode Luring Aktif • Data tersimpan lokal & cloud tersinkronisasi.',
+              'Mode Daring Aktif • Data tersimpan lokal & cloud tersinkronisasi.',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.green.shade800,
                 fontWeight: FontWeight.w500,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeviceOfflineBanner extends StatelessWidget {
+  const _DeviceOfflineBanner({
+    required this.unsyncedCount,
+    required this.onRetryPressed,
+  });
+
+  final int unsyncedCount;
+  final VoidCallback onRetryPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, color: Colors.orange.shade800),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Luring (Tanpa Internet)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  unsyncedCount > 0
+                      ? '$unsyncedCount latihan tersimpan aman di perangkat dan akan disinkronkan otomatis saat daring.'
+                      : 'Seluruh progres terapi tersimpan aman di perangkat ini.',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onRetryPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.orange.shade900,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: const Text('Cek'),
           ),
         ],
       ),

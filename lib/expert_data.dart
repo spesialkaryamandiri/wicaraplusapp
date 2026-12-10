@@ -5,6 +5,8 @@ class Expert {
   final double lng;
   final String phone;
   final String address;
+  final bool isOnline;
+  final bool isFromPartnerDirectory;
 
   const Expert({
     required this.name,
@@ -13,6 +15,8 @@ class Expert {
     required this.lng,
     required this.phone,
     required this.address,
+    this.isOnline = true,
+    this.isFromPartnerDirectory = false,
   });
 
   factory Expert.fromMap(Map<String, dynamic> map) {
@@ -23,6 +27,8 @@ class Expert {
       lng: (map['longitude'] as num?)?.toDouble() ?? 106.8456,
       phone: map['phone'] ?? '',
       address: map['location'] ?? '',
+      isOnline: map['isOnline'] ?? false,
+      isFromPartnerDirectory: true,
     );
   }
 }

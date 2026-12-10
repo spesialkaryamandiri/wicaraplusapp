@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wicaraplusapp/connectivity_service.dart';
 import 'package:wicaraplusapp/therapy_local_db.dart';
 
 class TherapyProgressService {
@@ -88,8 +89,10 @@ class TherapyProgressService {
           }, SetOptions(merge: true));
 
       await _localDb.markAttemptAsSynced(attempt.id);
+      ConnectivityService.instance.reportOnline();
       _updateStreamController.add(uid);
     } catch (e) {
+      ConnectivityService.instance.reportOffline();
       debugPrint('Sync attempt tertunda (mode luring/offline): $e');
     }
   }
@@ -125,8 +128,10 @@ class TherapyProgressService {
               }, SetOptions(merge: true));
 
           await _localDb.markAttemptAsSynced(attempt.id);
+          ConnectivityService.instance.reportOnline();
           syncedCount++;
         } catch (e) {
+          ConnectivityService.instance.reportOffline();
           debugPrint('Gagal sync item ${attempt.id}: $e');
           break; // Berhenti jika ada kendala jaringan
         }
@@ -175,7 +180,9 @@ class TherapyProgressService {
       if (remoteAttempts.isNotEmpty) {
         await _localDb.saveRemoteAttempts(remoteAttempts);
       }
+      ConnectivityService.instance.reportOnline();
     } catch (e) {
+      ConnectivityService.instance.reportOffline();
       debugPrint('Mode luring atau gagal mengambil data cloud: $e');
     }
 

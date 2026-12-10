@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'connectivity_service.dart';
 import 'map_expert_page.dart';
 import 'expert_data.dart';
 
@@ -13,13 +14,27 @@ class FindExpertPage extends StatefulWidget {
 }
 
 class _FindExpertPageState extends State<FindExpertPage> {
+  final ConnectivityService _connectivity = ConnectivityService.instance;
   bool _isServiceAvailable = false;
   String _statusMessage = "Memeriksa status layanan...";
 
   @override
   void initState() {
     super.initState();
+    _connectivity.addListener(_onConnectivityChanged);
+    _connectivity.startMonitoring();
     _checkServiceAvailability();
+  }
+
+  @override
+  void dispose() {
+    _connectivity.removeListener(_onConnectivityChanged);
+    _connectivity.stopMonitoring();
+    super.dispose();
+  }
+
+  void _onConnectivityChanged() {
+    if (mounted) setState(() {});
   }
 
   void _checkServiceAvailability() {
@@ -99,6 +114,28 @@ class _FindExpertPageState extends State<FindExpertPage> {
         title: const Text('Cari Ahli'),
         backgroundColor: const Color(0xFF4ECDC4),
         foregroundColor: Colors.white,
+        actions: [
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _connectivity.isOnline
+                    ? Colors.green.shade700
+                    : Colors.orange.shade800,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                _connectivity.isOnline ? 'Daring' : 'Luring',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -106,6 +143,29 @@ class _FindExpertPageState extends State<FindExpertPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!_connectivity.isOnline) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.orange.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.cloud_off_rounded, color: Colors.orange.shade800),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Mode Luring: Daftar klinik bawaan tetap dapat dilihat, namun status daring mitra & peta memerlukan koneksi internet.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -579,22 +639,69 @@ class _NearbyExpertsBottomSheetState extends State<NearbyExpertsBottomSheet> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  if (_userPosition != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: widget.categoryColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        "${distance.toStringAsFixed(1)} km",
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: widget.categoryColor,
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      if (expert.isFromPartnerDirectory)
+                                        Container(
+                                          margin: const EdgeInsets.only(bottom: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: expert.isOnline
+                                                ? Colors.green.shade50
+                                                : Colors.grey.shade100,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: expert.isOnline
+                                                  ? Colors.green.shade300
+                                                  : Colors.grey.shade300,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.circle,
+                                                size: 7,
+                                                color: expert.isOnline
+                                                    ? Colors.green
+                                                    : Colors.grey,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                expert.isOnline ? 'Daring' : 'Luring',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: expert.isOnline
+                                                      ? Colors.green.shade800
+                                                      : Colors.grey.shade700,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ),
+                                      if (_userPosition != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: widget.categoryColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            "${distance.toStringAsFixed(1)} km",
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                              color: widget.categoryColor,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 12),

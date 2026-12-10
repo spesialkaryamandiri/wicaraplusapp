@@ -39,6 +39,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Masuk Mode Luring'), findsOneWidget);
 
     shouldFail = false;
     await tester.tap(find.text('Coba lagi'));
@@ -47,5 +48,26 @@ void main() {
 
     expect(find.byType(SplashScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('MyApp allows entering offline mode when startup fails', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MyApp(
+        initializeServices: () async {
+          throw StateError('Network unavailable');
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('Masuk Mode Luring'));
+    await tester.pump();
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('Mode Luring (Tanpa Internet)'), findsOneWidget);
+    expect(find.text('Luring OK'), findsWidgets);
   });
 }
