@@ -4,14 +4,14 @@ import 'package:wicaraplusapp/login_page.dart';
 import 'package:wicaraplusapp/therapy_local_db.dart';
 import 'package:wicaraplusapp/therapy_progress_service.dart';
 
-class ERaporPage extends void StatefulWidget {
+class ERaporPage extends StatefulWidget {
   const ERaporPage({super.key});
 
   @override
   State<ERaporPage> createState() => _ERaporPageState();
 }
 
-class _ERaporPageState extends void void State<ERaporPage> {
+class _ERaporPageState extends State<ERaporPage> {
   final TherapyProgressService progressService = TherapyProgressService();
   bool isSyncing = false;
 
@@ -124,11 +124,11 @@ class _ERaporPageState extends void void State<ERaporPage> {
           },
         ),
       ),
-    )
+    );
   }
 }
 
-class _ReportContent extends void StatelessWidget {
+class _ReportContent extends StatelessWidget {
   const _ReportContent({
     required this.attempts,
     required this.isGuest,
@@ -312,6 +312,20 @@ class _ReportContent extends void StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
+                  child: ListTile(
+                    leading: Icon(
+                      attempt.isCorrect
+                          ? Icons.check_circle
+                          : Icons.replay_circle_filled,
+                      color: attempt.isCorrect ? Colors.green : Colors.orange,
+                    ),
+                    title: Text(attempt.activity),
+                    subtitle: Text(
+                      '${attempt.therapyType} • ${attempt.category} • '
+                      '${_formatDate(attempt.recordedAt)}',
+                    ),
+                    trailing: Text(attempt.isCorrect ? 'Benar' : 'Coba lagi'),
+                  ),
                 ),
               ),
       ],
@@ -329,7 +343,7 @@ class _ReportContent extends void StatelessWidget {
   }
 }
 
-class _GuestOfflineBanner extends void StatelessWidget {
+class _GuestOfflineBanner extends StatelessWidget {
   const _GuestOfflineBanner({required this.onSignInPressed});
 
   final VoidCallback onSignInPressed;
@@ -381,7 +395,7 @@ class _GuestOfflineBanner extends void StatelessWidget {
   }
 }
 
-class _UnsyncedBanner extends void StatelessWidget {
+class _UnsyncedBanner extends StatelessWidget {
   const _UnsyncedBanner({
     required this.unsyncedCount,
     required this.onSyncPressed,
@@ -440,7 +454,7 @@ class _UnsyncedBanner extends void StatelessWidget {
   }
 }
 
-class _OnlineSyncedBanner extends void StatelessWidget {
+class _OnlineSyncedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -470,7 +484,7 @@ class _OnlineSyncedBanner extends void StatelessWidget {
   }
 }
 
-class _WeeklyActivityChart extends void StatelessWidget {
+class _WeeklyActivityChart extends StatelessWidget {
   const _WeeklyActivityChart({required this.attempts});
 
   final List<TherapyAttempt> attempts;
@@ -538,7 +552,7 @@ class _WeeklyActivityChart extends void StatelessWidget {
   }
 }
 
-class _SummaryCard extends void StatelessWidget {
+class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.title,
     required this.value,
@@ -573,7 +587,7 @@ class _SummaryCard extends void StatelessWidget {
   }
 }
 
-class _EmptyReportMessage extends void StatelessWidget {
+class _EmptyReportMessage extends StatelessWidget {
   const _EmptyReportMessage();
 
   @override

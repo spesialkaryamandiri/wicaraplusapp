@@ -17,7 +17,7 @@ class SpeechTherapyPage extends StatefulWidget {
   const SpeechTherapyPage({super.key});
 
   @override
-  _SpeechTherapyPageState createState() => _SpeechTherapyPageState();
+  State<SpeechTherapyPage> createState() => _SpeechTherapyPageState();
 }
 
 class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
@@ -274,7 +274,7 @@ class CategoryDetailPage extends StatefulWidget {
   });
 
   @override
-  _CategoryDetailPageState createState() => _CategoryDetailPageState();
+  State<CategoryDetailPage> createState() => _CategoryDetailPageState();
 }
 
 class _CategoryDetailPageState extends State<CategoryDetailPage> {
@@ -359,7 +359,7 @@ class ExercisePage extends StatefulWidget {
   });
 
   @override
-  _ExercisePageState createState() => _ExercisePageState();
+  State<ExercisePage> createState() => _ExercisePageState();
 }
 
 class _ExercisePageState extends State<ExercisePage> {
@@ -439,7 +439,9 @@ class _ExercisePageState extends State<ExercisePage> {
           });
         }
       },
-      localeId: 'id_ID', // Bahasa Indonesia
+      listenOptions: stt.SpeechListenOptions(
+        localeId: 'id_ID', // Bahasa Indonesia
+      ),
     );
 
     if (mounted) setState(() => _isListening = true);
