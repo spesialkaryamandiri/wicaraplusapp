@@ -350,28 +350,31 @@ class _MapExpertPageState extends State<MapExpertPage> {
         ],
       ),
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          GoogleMap(
-            initialCameraPosition: const CameraPosition(
-              target: LatLng(-6.2088, 106.8456), // Jakarta default
-              zoom: 12,
+          Positioned.fill(
+            child: GoogleMap(
+              initialCameraPosition: const CameraPosition(
+                target: LatLng(-6.2088, 106.8456), // Jakarta default
+                zoom: 12,
+              ),
+              onMapCreated: (controller) {
+                _mapController = controller;
+                final position = _currentPosition;
+                if (position != null) {
+                  controller.animateCamera(
+                    CameraUpdate.newLatLngZoom(
+                      LatLng(position.latitude, position.longitude),
+                      14,
+                    ),
+                  );
+                }
+              },
+              markers: _markers,
+              myLocationEnabled: _hasLocationPermission,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: true,
             ),
-            onMapCreated: (controller) {
-              _mapController = controller;
-              final position = _currentPosition;
-              if (position != null) {
-                controller.animateCamera(
-                  CameraUpdate.newLatLngZoom(
-                    LatLng(position.latitude, position.longitude),
-                    14,
-                  ),
-                );
-              }
-            },
-            markers: _markers,
-            myLocationEnabled: _hasLocationPermission,
-            myLocationButtonEnabled: false,
-            zoomControlsEnabled: true,
           ),
           Positioned(
             bottom: 16,

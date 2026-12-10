@@ -1,64 +1,145 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:wicaraplusapp/login_page.dart';
+import 'package:wicaraplusapp/therapy_local_db.dart';
 import 'package:wicaraplusapp/therapy_progress_service.dart';
 
-class ERaporPage extends StatelessWidget {
+class ERaporPage extends void StatefulWidget {
   const ERaporPage({super.key});
+
+  @override
+  State<ERaporPage> createState() => _ERaporPageState();
+}
+
+class _ERaporPageState extends void State<ERaporPage> {
+  final TherapyProgressService progressService = TherapyProgressService();
+  bool isSyncing = false;
+
+  Future<void> handleManualSync() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mode Luring Tamu: Masuk ke akun Anda terlebih dahulu untuk menyinkronkan data ke cloud.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isSyncing = true;
+    });
+
+    try {
+      final count = await progressService.syncAttempts(user.uid);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            count > 0
+                ? 'Sinkronisasi berhasil! $count latihan diunggah ke cloud.'
+                : 'Data E-Rapor sudah mutakhir.',
+          ),
+          backgroundColor: Colors.teal,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Sinkronisasi ditunda (mode luring): $e'),
+          backgroundColor: Colors.blueGrey,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSyncing = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('E-Rapor Terapi')),
-      body: user == null
-          ? _SignInPrompt(
-              onSignIn: () {
-                Navigator.push(
+      appBar: AppBar(
+        title: const Text('E-Rapor Terapi'),
+        actions: [
+          if (isSyncing)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.sync_rounded),
+              tooltip: 'Sinkronkan data ke cloud',
+              onPressed: handleManualSync,
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: handleManualSync,
+        child: StreamBuilder<List<TherapyAttempt>>(
+          stream: progressService.watchAttempts(user?.uid),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final allAttempts = snapshot.data ?? [];
+            final cutoff = DateTime.now().subtract(const Duration(days: 30));
+            final attempts = allAttempts
+                .where((attempt) => !attempt.recordedAt.isBefore(cutoff))
+                .toList();
+
+            return _ReportContent(
+              attempts: attempts,
+              isGuest: user == null,
+              onSignInPressed: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const LoginPage()),
                 );
+                setState(() {});
               },
-            )
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: TherapyProgressService().watchAttempts(user.uid),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const _MessageView(
-                    icon: Icons.cloud_off_outlined,
-                    message:
-                        'E-Rapor tidak dapat dimuat. Periksa koneksi internet dan coba lagi.',
-                  );
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final cutoff = DateTime.now().subtract(
-                  const Duration(days: 30),
-                );
-                final attempts = (snapshot.data?.docs ?? [])
-                    .map(TherapyAttempt.fromDocument)
-                    .where(
-                      (attempt) =>
-                          attempt.recordedAt != null &&
-                          !attempt.recordedAt!.isBefore(cutoff),
-                    )
-                    .toList();
-
-                return _ReportContent(attempts: attempts);
-              },
-            ),
-    );
+              onSyncPressed: handleManualSync,
+            );
+          },
+        ),
+      ),
+    )
   }
 }
 
-class _ReportContent extends StatelessWidget {
-  const _ReportContent({required this.attempts});
+class _ReportContent extends void StatelessWidget {
+  const _ReportContent({
+    required this.attempts,
+    required this.isGuest,
+    required this.onSignInPressed,
+    required this.onSyncPressed,
+  });
 
   final List<TherapyAttempt> attempts;
+  final bool isGuest;
+  final VoidCallback onSignInPressed;
+  final VoidCallback onSyncPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +152,25 @@ class _ReportContent extends StatelessWidget {
     final sortedCategories = categoryCounts.entries.toList()
       ..sort((a, b) => b.value.length.compareTo(a.value.length));
 
+    final unsyncedCount = attempts.where((a) => !a.isSynced).length;
+
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
+        // Banner Status Mode Luring / Offline
+        if (isGuest)
+          _GuestOfflineBanner(onSignInPressed: onSignInPressed)
+        else if (unsyncedCount > 0)
+          _UnsyncedBanner(
+            unsyncedCount: unsyncedCount,
+            onSyncPressed: onSyncPressed,
+          )
+        else
+          _OnlineSyncedBanner(),
+
+        const SizedBox(height: 12),
+
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -131,7 +228,7 @@ class _ReportContent extends StatelessWidget {
             Expanded(
               child: _SummaryCard(
                 title: 'Hari latihan',
-                value: '${_activeDays(attempts)}',
+                value: '${activeDays(attempts)}',
                 icon: Icons.calendar_month_outlined,
                 color: Colors.orange,
               ),
@@ -190,41 +287,41 @@ class _ReportContent extends StatelessWidget {
             );
           }),
         const SizedBox(height: 16),
-        const Text(
-          'Riwayat latihan',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Riwayat latihan',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            if (attempts.isNotEmpty)
+              Text(
+                '${attempts.length} catatan',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+          ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         if (attempts.isEmpty)
           const _EmptyReportMessage()
         else
-          ...attempts
-              .take(20)
-              .map(
-                (attempt) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    attempt.isCorrect
-                        ? Icons.check_circle
-                        : Icons.replay_circle_filled,
-                    color: attempt.isCorrect ? Colors.green : Colors.orange,
+          ...attempts.take(30).map(
+                (attempt) => Card(
+                  elevation: 0.5,
+                  margin: const EdgeInsets.only(bottom: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  title: Text(attempt.activity),
-                  subtitle: Text(
-                    '${attempt.therapyType} • ${attempt.category} • '
-                    '${_formatDate(attempt.recordedAt!)}',
-                  ),
-                  trailing: Text(attempt.isCorrect ? 'Benar' : 'Coba lagi'),
                 ),
               ),
       ],
     );
   }
 
-  int _activeDays(List<TherapyAttempt> attempts) {
+  int activeDays(List<TherapyAttempt> attempts) {
     return attempts
         .map((attempt) {
-          final date = attempt.recordedAt!;
+          final date = attempt.recordedAt;
           return DateTime(date.year, date.month, date.day);
         })
         .toSet()
@@ -232,7 +329,148 @@ class _ReportContent extends StatelessWidget {
   }
 }
 
-class _WeeklyActivityChart extends StatelessWidget {
+class _GuestOfflineBanner extends void StatelessWidget {
+  const _GuestOfflineBanner({required this.onSignInPressed});
+
+  final VoidCallback onSignInPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, color: Colors.orange.shade800),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Luring (Tamu)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Hasil latihan tersimpan di perangkat ini. Masuk untuk mencadangkan ke akun.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onSignInPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.orange.shade900,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text('Masuk'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnsyncedBanner extends void StatelessWidget {
+  const _UnsyncedBanner({
+    required this.unsyncedCount,
+    required this.onSyncPressed,
+  });
+
+  final int unsyncedCount;
+  final VoidCallback onSyncPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_upload_outlined, color: Colors.amber.shade900),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Data Tersimpan Luring',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Colors.amber.shade900,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$unsyncedCount latihan belum disinkronkan ke cloud.',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton(
+            onPressed: onSyncPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.amber.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Sinkron', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlineSyncedBanner extends void StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_outline, color: Colors.green.shade700, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Mode Luring Aktif • Data tersimpan lokal & cloud tersinkronisasi.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.green.shade800,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeeklyActivityChart extends void StatelessWidget {
   const _WeeklyActivityChart({required this.attempts});
 
   final List<TherapyAttempt> attempts;
@@ -255,7 +493,7 @@ class _WeeklyActivityChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: days.map((day) {
           final count = attempts.where((attempt) {
-            final date = attempt.recordedAt!;
+            final date = attempt.recordedAt;
             return date.year == day.year &&
                 date.month == day.month &&
                 date.day == day.day;
@@ -263,7 +501,7 @@ class _WeeklyActivityChart extends StatelessWidget {
           final maxCount = days
               .map(
                 (candidate) => attempts.where((attempt) {
-                  final date = attempt.recordedAt!;
+                  final date = attempt.recordedAt;
                   return date.year == candidate.year &&
                       date.month == candidate.month &&
                       date.day == candidate.day;
@@ -300,7 +538,7 @@ class _WeeklyActivityChart extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
+class _SummaryCard extends void StatelessWidget {
   const _SummaryCard({
     required this.title,
     required this.value,
@@ -335,88 +573,31 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _EmptyReportMessage extends StatelessWidget {
+class _EmptyReportMessage extends void StatelessWidget {
   const _EmptyReportMessage();
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 12),
-      child: Text('Belum ada hasil latihan dalam 30 hari terakhir.'),
-    );
-  }
-}
-
-class _SignInPrompt extends StatelessWidget {
-  const _SignInPrompt({required this.onSignIn});
-
-  final VoidCallback onSignIn;
-
-  @override
-  Widget build(BuildContext context) {
-    return _MessageView(
-      icon: Icons.lock_outline,
-      message: 'Masuk ke akun orang tua untuk melihat dan menyimpan E-Rapor.',
-      action: TextButton(onPressed: onSignIn, child: const Text('Masuk')),
-    );
-  }
-}
-
-class _MessageView extends StatelessWidget {
-  const _MessageView({required this.icon, required this.message, this.action});
-
-  final IconData icon;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Colors.blueGrey),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            ?action,
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.notes_rounded, color: Colors.grey),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Belum ada hasil latihan dalam 30 hari terakhir. Latihan di Terapi Wicara atau Terapi Bermain akan otomatis tercatat di sini, bahkan saat luring (tanpa internet).',
+              style: TextStyle(fontSize: 13, color: Colors.black87),
+            ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class TherapyAttempt {
-  const TherapyAttempt({
-    required this.therapyType,
-    required this.category,
-    required this.activity,
-    required this.isCorrect,
-    required this.recordedAt,
-  });
-
-  factory TherapyAttempt.fromDocument(
-    QueryDocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final data = document.data();
-    final timestamp = data['recordedAt'];
-
-    return TherapyAttempt(
-      therapyType: data['therapyType'] as String? ?? 'Terapi',
-      category: data['category'] as String? ?? 'Lainnya',
-      activity: data['activity'] as String? ?? 'Latihan',
-      isCorrect: data['isCorrect'] as bool? ?? false,
-      recordedAt: timestamp is Timestamp ? timestamp.toDate() : null,
-    );
-  }
-
-  final String therapyType;
-  final String category;
-  final String activity;
-  final bool isCorrect;
-  final DateTime? recordedAt;
 }
 
 String _formatDate(DateTime date) {

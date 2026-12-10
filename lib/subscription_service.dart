@@ -1,4 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wicaraplusapp/app_version_config.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -33,9 +36,28 @@ class SubscriptionService {
     await Purchases.configure(configuration);
   }
 
-  // ─── Cek Status Langganan (Real IAP) ──────────────────────────────────────
+  // ─── Cek Status Langganan (Real IAP & Web Midtrans) ─────────────────────
 
   Future<bool> isPremium() async {
+    // 1. Cek status premium di Firestore (Sinkronisasi Web Midtrans & Multiplatform)
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        if (doc.exists) {
+          final data = doc.data();
+          final bool isFirestorePremium = data?['isPremium'] ?? false;
+          final Timestamp? expiry = data?['subscriptionExpiry'] as Timestamp?;
+          if (isFirestorePremium && expiry != null && expiry.toDate().isAfter(DateTime.now())) {
+            await setPremiumLocal(true);
+            return true;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("Error checking Firestore premium status: $e");
+    }
+
     if (kIsWeb) return getPremiumLocal();
 
     try {

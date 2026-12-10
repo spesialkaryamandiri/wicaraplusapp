@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wicaraplusapp/main.dart'; // To navigate to HomePage
 import 'dart:math' as math;
 import 'package:wicaraplusapp/register_page.dart';
+import 'package:wicaraplusapp/therapy_progress_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -108,6 +110,8 @@ class _LoginPageState extends State<LoginPage> {
             'createdAt': FieldValue.serverTimestamp(),
           });
         }
+        // Sinkronisasi riwayat latihan offline ke akun yang baru masuk
+        unawaited(TherapyProgressService().syncAttempts(user.uid));
       }
 
       if (!mounted) return;

@@ -302,14 +302,7 @@ class _PlayTherapyCategoryPageState extends State<PlayTherapyCategoryPage> {
         isCorrect: isCorrect,
       );
     } catch (error) {
-      debugPrint('Gagal menyimpan hasil terapi bermain: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Hasil latihan belum dapat disimpan. Periksa akun dan koneksi internet.'),
-          ),
-        );
-      }
+      debugPrint('Gagal menyimpan hasil terapi bermain secara lokal: $error');
     }
   }
 

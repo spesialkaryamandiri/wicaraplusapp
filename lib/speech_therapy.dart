@@ -508,16 +508,7 @@ class _ExercisePageState extends State<ExercisePage> {
         isCorrect: isCorrect,
       );
     } catch (error) {
-      debugPrint('Gagal menyimpan hasil terapi wicara: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Hasil latihan belum dapat disimpan. Periksa akun dan koneksi internet.',
-            ),
-          ),
-        );
-      }
+      debugPrint('Gagal menyimpan hasil terapi wicara secara lokal: $error');
     }
   }
 
