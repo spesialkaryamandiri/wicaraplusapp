@@ -11,7 +11,7 @@ class ERaporPage extends void StatefulWidget {
   State<ERaporPage> createState() => _ERaporPageState();
 }
 
-class _ERaporPageState extends void State<ERaporPage> {
+class _ERaporPageState extends void void State<ERaporPage> {
   final TherapyProgressService progressService = TherapyProgressService();
   bool isSyncing = false;
 
