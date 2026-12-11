@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'connectivity_service.dart';
+import 'login_page.dart';
 import 'map_expert_page.dart';
 import 'expert_data.dart';
 
@@ -17,6 +20,52 @@ class _FindExpertPageState extends State<FindExpertPage> {
   final ConnectivityService _connectivity = ConnectivityService.instance;
   bool _isServiceAvailable = false;
   String _statusMessage = "Memeriksa status layanan...";
+
+  User? get _safeCurrentUser {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openLoginPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _showLoginRequiredDialog(String featureName) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Masuk Akun Diperlukan'),
+        content: Text(
+          'Fitur $featureName hanya tersedia setelah masuk akun. '
+          'Dalam Mode Tamu, Anda tetap dapat melihat informasi kategori layanan ahli.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openLoginPage();
+            },
+            child: const Text('Masuk / Daftar'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -98,10 +147,16 @@ class _FindExpertPageState extends State<FindExpertPage> {
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
-          onPressed: _isServiceAvailable ? () {
-            _showNearbyExpertsBottomSheet(context, title, color);
-          } : null,
-          child: const Text('Hubungi'),
+          onPressed: _isServiceAvailable
+              ? () {
+                  if (_safeCurrentUser == null) {
+                    _showLoginRequiredDialog('Hubungi Ahli');
+                    return;
+                  }
+                  _showNearbyExpertsBottomSheet(context, title, color);
+                }
+              : null,
+          child: Text(_safeCurrentUser == null ? 'Masuk' : 'Hubungi'),
         ),
       ),
     );
@@ -109,6 +164,8 @@ class _FindExpertPageState extends State<FindExpertPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = _safeCurrentUser == null;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cari Ahli'),
@@ -143,6 +200,40 @@ class _FindExpertPageState extends State<FindExpertPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (isGuest) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.teal.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.teal.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_open_rounded, color: Colors.teal.shade800),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Mode Tamu (Terbatas): Anda dapat melihat daftar layanan ahli. Masuk akun untuk membuka Peta Lokasi & menghubungi terapis.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: _openLoginPage,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.teal.shade900,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Masuk'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (!_connectivity.isOnline) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -197,13 +288,21 @@ class _FindExpertPageState extends State<FindExpertPage> {
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 onPressed: () {
+                  if (isGuest) {
+                    _showLoginRequiredDialog('Peta Ahli Terdekat');
+                    return;
+                  }
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const MapExpertPage()),
                   );
                 },
-                icon: const Icon(Icons.map),
-                label: const Text('Lihat Ahli di Sekitar Saya (Peta)'),
+                icon: Icon(isGuest ? Icons.lock_outline : Icons.map),
+                label: Text(
+                  isGuest
+                      ? 'Peta Ahli di Sekitar Saya (Butuh Masuk)'
+                      : 'Lihat Ahli di Sekitar Saya (Peta)',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4ECDC4),
                   foregroundColor: Colors.white,

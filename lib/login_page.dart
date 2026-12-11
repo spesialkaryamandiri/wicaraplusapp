@@ -115,9 +115,10 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       if (!mounted) return;
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const HomePage()),
+        (route) => false,
       );
     } catch (e) {
       if (mounted) {
@@ -144,6 +145,13 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      appBar: Navigator.canPop(context)
+          ? AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              iconTheme: const IconThemeData(color: Colors.black87),
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -215,41 +223,6 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   keyboardType: TextInputType.number,
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const HomePage(isOfflineMode: true),
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
-                  label: const Text(
-                    'Lanjut Mode Luring (Tanpa Masuk)',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.teal,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    side: const BorderSide(color: Colors.teal, width: 1.5),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
-                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _login,
@@ -278,16 +251,17 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: _isLoading
                       ? null
                       : () {
-                          Navigator.pushReplacement(
+                          Navigator.pushAndRemoveUntil(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const HomePage(isOfflineMode: true),
+                              builder: (_) => const HomePage(),
                             ),
+                            (route) => false,
                           );
                         },
-                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
+                  icon: const Icon(Icons.person_outline_rounded, color: Colors.teal),
                   label: const Text(
-                    'Lanjut Mode Luring (Tanpa Masuk)',
+                    'Lanjut Tanpa Masuk (Fitur Terbatas)',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -304,7 +278,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
+                  'Akses Terapi Bermain dasar, Terapi Wicara dasar & E-Rapor lokal tanpa masuk akun.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
@@ -321,41 +295,6 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const Expanded(child: Divider()),
                   ],
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const HomePage(isOfflineMode: true),
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.offline_bolt_rounded, color: Colors.teal),
-                  label: const Text(
-                    'Lanjut Mode Luring (Tanpa Masuk)',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.teal,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    side: const BorderSide(color: Colors.teal, width: 1.5),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Terapi Bermain, Terapi Wicara & E-Rapor tetap bisa digunakan tanpa internet.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 const SizedBox(height: 24),
                 _buildSocialButton(

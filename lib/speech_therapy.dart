@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:wicaraplusapp/app_version_config.dart';
+import 'package:wicaraplusapp/login_page.dart';
 import 'package:wicaraplusapp/speech_therapy_data.dart';
 import 'package:wicaraplusapp/subscription_service.dart';
 import 'package:wicaraplusapp/ad_helper.dart';
@@ -22,6 +23,7 @@ class SpeechTherapyPage extends StatefulWidget {
 
 class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
   final SubscriptionService _subscriptionService = SubscriptionService();
+  bool _isSignedIn = false;
   bool _hasAccess = false;
   bool _autoUnlock = false; // true saat beta aktif atau production free period
   BannerAd? _bannerAd;
@@ -34,16 +36,26 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
   }
 
   Future<void> _checkStatus() async {
+    final isSignedIn = _subscriptionService.isSignedIn;
     final access = await _subscriptionService.canAccessAllContent();
     if (!mounted) return;
     setState(() {
+      _isSignedIn = isSignedIn;
       _hasAccess = access;
-      _autoUnlock = AppVersionConfig.hasAutoFullAccess();
+      _autoUnlock = isSignedIn && AppVersionConfig.hasAutoFullAccess();
     });
 
-    if (!_hasAccess && !_autoUnlock && !kIsWeb) {
+    if (!_hasAccess && !_autoUnlock && !kIsWeb && _bannerAd == null) {
       _loadBannerAd();
     }
+  }
+
+  Future<void> _openLoginPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    await _checkStatus();
   }
 
   void _loadBannerAd() {
@@ -96,8 +108,9 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
-              // Tampilkan banner trial/beli hanya jika tidak ada auto-unlock
-              if (!_autoUnlock && !_hasAccess) _buildTrialBanner(),
+              // Banner mode tamu atau trial/beli
+              if (!_isSignedIn) _buildGuestBanner(),
+              if (_isSignedIn && !_autoUnlock && !_hasAccess) _buildTrialBanner(),
               // Tampilkan banner info untuk production free period
               if (_autoUnlock) _buildAutoBanner(),
               // Iklan hanya tampil jika tidak punya akses sama sekali
@@ -143,6 +156,55 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGuestBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.teal.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.teal.shade300),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_open_rounded, color: Colors.teal.shade800),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Tamu • Fitur Terbatas',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Colors.teal.shade900,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Materi dasar terbuka gratis. Masuk akun untuk membuka seluruh huruf, suku kata & fitur Pro.',
+                  style: TextStyle(fontSize: 12, color: Colors.black87),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: _openLoginPage,
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.teal.shade700,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Masuk', style: TextStyle(fontSize: 12)),
           ),
         ],
       ),
@@ -218,9 +280,13 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
   }
 
   Widget _buildCategoryCard(TherapyCategory category) {
+    final freeCount = category.items.where((item) => item.isFree).length;
+    final totalCount = category.items.length;
+    final hasPartialLimit = !_hasAccess && freeCount < totalCount;
+
     return InkWell(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => CategoryDetailPage(
@@ -230,6 +296,7 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
             ),
           ),
         );
+        await _checkStatus();
       },
       child: Card(
         elevation: 4,
@@ -256,6 +323,25 @@ class _SpeechTherapyPageState extends State<SpeechTherapyPage> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (hasPartialLimit) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.orange.shade200),
+                ),
+                child: Text(
+                  '$freeCount/$totalCount gratis',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -279,16 +365,51 @@ class CategoryDetailPage extends StatefulWidget {
 
 class _CategoryDetailPageState extends State<CategoryDetailPage> {
   bool hasAccess = false;
+  final SubscriptionService _subscriptionService = SubscriptionService();
 
   @override
   void initState() {
     super.initState();
-    widget.isPremiumCallback().then((value) {
-      if (!mounted) return;
-      setState(() {
-        hasAccess = value;
-      });
+    _refreshAccess();
+  }
+
+  Future<void> _refreshAccess() async {
+    final value = await widget.isPremiumCallback();
+    if (!mounted) return;
+    setState(() {
+      hasAccess = value;
     });
+  }
+
+  void _showGuestLockedDialog(TherapyItem item) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Masuk untuk Membuka Materi'),
+        content: Text(
+          'Materi "${item.title}" terkunci dalam Mode Tamu. '
+          'Masuk atau daftar akun untuk membuka seluruh materi Terapi Wicara.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              );
+              await _refreshAccess();
+            },
+            child: const Text('Masuk / Daftar'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -321,6 +442,10 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
                   : null,
               onTap: isLocked
                   ? () {
+                      if (!_subscriptionService.isSignedIn) {
+                        _showGuestLockedDialog(item);
+                        return;
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(

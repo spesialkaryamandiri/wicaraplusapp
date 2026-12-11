@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:wicaraplusapp/login_page.dart';
 import 'package:wicaraplusapp/subscription_service.dart';
 import 'package:wicaraplusapp/midtrans_payment_service.dart';
 
@@ -15,11 +18,20 @@ class _PaywallPageState extends State<PaywallPage> {
   bool _isLoading = false;
   String _selectedPlan = 'annual'; // default: 'annual' (lebih hemat)
 
+  bool get _isSignedIn {
+    if (Firebase.apps.isEmpty) return false;
+    try {
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    // Pada mobile otomatis buka native paywall
-    if (!kIsWeb) {
+    // Pada mobile otomatis buka native paywall hanya jika sudah masuk akun
+    if (!kIsWeb && _isSignedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _showNativePaywall();
       });
@@ -27,6 +39,17 @@ class _PaywallPageState extends State<PaywallPage> {
   }
 
   Future<void> _handlePayment() async {
+    if (!_isSignedIn) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     if (kIsWeb) {
@@ -288,6 +311,29 @@ class _PaywallPageState extends State<PaywallPage> {
                     _buildFeatureItem('Akses Lintas Platform (Web, Android & iOS)'),
                     _buildFeatureItem('Bebas Iklan & Dukungan Prioritas'),
                     const SizedBox(height: 28),
+                    if (!_isSignedIn) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.teal.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.teal.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, color: Colors.teal.shade800),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Anda sedang dalam Mode Tamu. Masuk atau daftar akun terlebih dahulu untuk berlangganan WICARA+ Pro.',
+                                style: TextStyle(fontSize: 12.5, color: Colors.black87),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (_isLoading)
                       const CircularProgressIndicator()
                     else
@@ -296,13 +342,19 @@ class _PaywallPageState extends State<PaywallPage> {
                         height: 50,
                         child: ElevatedButton.icon(
                           onPressed: _handlePayment,
-                          icon: Icon(kIsWeb ? Icons.payment : Icons.credit_card),
+                          icon: Icon(
+                            !_isSignedIn
+                                ? Icons.login_rounded
+                                : (kIsWeb ? Icons.payment : Icons.credit_card),
+                          ),
                           label: Text(
-                            kIsWeb
-                                ? (_selectedPlan == 'annual'
-                                    ? 'Bayar Rp 1.499.000 (Paket 1 Tahun)'
-                                    : 'Bayar Rp 149.000 (Paket 1 Bulan)')
-                                : 'Buka Penawaran Langganan',
+                            !_isSignedIn
+                                ? 'Masuk / Daftar untuk Berlangganan'
+                                : (kIsWeb
+                                    ? (_selectedPlan == 'annual'
+                                        ? 'Bayar Rp 1.499.000 (Paket 1 Tahun)'
+                                        : 'Bayar Rp 149.000 (Paket 1 Bulan)')
+                                    : 'Buka Penawaran Langganan'),
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                           style: ElevatedButton.styleFrom(

@@ -351,16 +351,19 @@ class _HomePageState extends State<HomePage> {
       accentColor = Colors.orange.shade900;
       icon = Icons.cloud_off_rounded;
       title = 'Mode Luring (Tanpa Internet)';
-      subtitle = _unsyncedCount > 0
-          ? '$_unsyncedCount latihan tersimpan aman di perangkat. Akan sinkron saat daring.'
-          : 'Terapi Bermain, Terapi Wicara & E-Rapor tetap aktif.';
+      subtitle = isGuest
+          ? 'Mode Tamu (Fitur Terbatas): Terapi dasar & E-Rapor lokal tetap aktif.'
+          : (_unsyncedCount > 0
+                ? '$_unsyncedCount latihan tersimpan aman di perangkat. Akan sinkron saat daring.'
+                : 'Terapi Bermain, Terapi Wicara & E-Rapor tetap aktif.');
     } else if (isGuest) {
       bgColor = Colors.teal.shade50;
       borderColor = Colors.teal.shade300;
       accentColor = Colors.teal.shade900;
-      icon = Icons.offline_bolt_rounded;
-      title = 'Mode Luring (Tamu)';
-      subtitle = 'Koneksi daring tersedia. Masuk akun untuk mencadangkan progres ke cloud.';
+      icon = Icons.lock_open_rounded;
+      title = 'Mode Tamu • Fitur Terbatas';
+      subtitle =
+          'Terapi dasar & E-Rapor lokal aktif. Masuk akun untuk materi lengkap, peta ahli & sinkronisasi cloud.';
     } else if (_unsyncedCount > 0) {
       bgColor = Colors.amber.shade50;
       borderColor = Colors.amber.shade300;
@@ -423,12 +426,7 @@ class _HomePageState extends State<HomePage> {
             )
           else if (isGuest)
             TextButton(
-              onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                );
-              },
+              onPressed: _openLoginPage,
               style: TextButton.styleFrom(
                 foregroundColor: accentColor,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -560,7 +558,48 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _navigateAndRefresh(Widget page) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    unawaited(_checkSubscriptionStatus());
     unawaited(_refreshUnsyncedCount());
+    setState(() {});
+  }
+
+  Future<void> _openLoginPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    if (!mounted) return;
+    unawaited(_checkSubscriptionStatus());
+    unawaited(_refreshUnsyncedCount());
+    setState(() {});
+  }
+
+  void _showGuestLoginPrompt({
+    required String title,
+    required String message,
+  }) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openLoginPage();
+            },
+            child: const Text('Masuk / Daftar'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -604,7 +643,9 @@ class _HomePageState extends State<HomePage> {
                         color: const Color(0xFFFF6B6B), // Coral Red
                         shadowColor: const Color(0xFFC92A2A),
                         icon: Icons.toys_rounded,
-                        modeBadge: "Luring OK",
+                        modeBadge: user == null
+                            ? "Terbatas (4/11 Materi)"
+                            : "Luring OK",
                         onPressed: () => _navigateAndRefresh(const PlayTherapyPage()),
                       ),
                       _buildToyButton(
@@ -612,7 +653,9 @@ class _HomePageState extends State<HomePage> {
                         color: const Color(0xFF4ECDC4), // Teal
                         shadowColor: const Color(0xFF0CA69E),
                         icon: Icons.record_voice_over_rounded,
-                        modeBadge: "Luring OK",
+                        modeBadge: user == null
+                            ? "Terbatas (Materi Dasar)"
+                            : "Luring OK",
                         onPressed: () => _navigateAndRefresh(const SpeechTherapyPage()),
                       ),
                       _buildToyButton(
@@ -620,9 +663,13 @@ class _HomePageState extends State<HomePage> {
                         color: const Color(0xFF06D6A0),
                         shadowColor: const Color(0xFF059669),
                         icon: Icons.insights_rounded,
-                        modeBadge: _unsyncedCount > 0
-                            ? "Luring OK • $_unsyncedCount belum sinkron"
-                            : "Luring OK • Riwayat Lokal & Cloud",
+                        modeBadge: user == null
+                            ? (_unsyncedCount > 0
+                                  ? "Lokal Saja • $_unsyncedCount catatan"
+                                  : "Luring OK • Lokal Saja")
+                            : (_unsyncedCount > 0
+                                  ? "Luring OK • $_unsyncedCount belum sinkron"
+                                  : "Luring OK • Riwayat Lokal & Cloud"),
                         onPressed: () => _navigateAndRefresh(const ERaporPage()),
                       ),
                       _buildToyButton(
@@ -630,9 +677,11 @@ class _HomePageState extends State<HomePage> {
                         color: const Color(0xFF3A86FF), // Blue
                         shadowColor: const Color(0xFF2563EB),
                         icon: Icons.person_search_rounded,
-                        modeBadge: isOnline
-                            ? "Mode Daring • Data Ahli Langsung"
-                            : "Mode Luring • Daftar Klinik Tersimpan",
+                        modeBadge: user == null
+                            ? "Terbatas • Info Layanan"
+                            : (isOnline
+                                  ? "Mode Daring • Data Ahli Langsung"
+                                  : "Mode Luring • Daftar Klinik Tersimpan"),
                         onPressed: () => _navigateAndRefresh(const FindExpertPage()),
                       ),
                       _buildToyButton(
@@ -649,11 +698,21 @@ class _HomePageState extends State<HomePage> {
                         color: const Color(0xFF9D4EDD), // Purple
                         shadowColor: const Color(0xFF5A189A),
                         icon: Icons.workspace_premium_rounded,
-                        modeBadge: isOnline ? "Mode Daring" : "Butuh Koneksi Daring",
-                        badgeColor: isOnline
-                            ? Colors.black.withValues(alpha: 0.2)
-                            : Colors.red.shade900.withValues(alpha: 0.45),
+                        modeBadge: user == null
+                            ? "Butuh Masuk Akun"
+                            : (isOnline ? "Mode Daring" : "Butuh Koneksi Daring"),
+                        badgeColor: (user == null || !isOnline)
+                            ? Colors.red.shade900.withValues(alpha: 0.45)
+                            : Colors.black.withValues(alpha: 0.2),
                         onPressed: () {
+                          if (user == null) {
+                            _showGuestLoginPrompt(
+                              title: 'Masuk untuk Akses Premium',
+                              message:
+                                  'Silakan masuk atau daftar akun terlebih dahulu untuk melihat paket langganan WICARA+ Pro.',
+                            );
+                            return;
+                          }
                           if (!isOnline) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -673,14 +732,17 @@ class _HomePageState extends State<HomePage> {
                         },
                       ),
                       _buildToyButton(
-                        text: user == null ? "Masuk Akun" : "Keluar",
+                        text: user == null ? "Masuk / Daftar" : "Keluar",
                         color: const Color(0xFFCED4DA), // Gray
                         shadowColor: const Color(0xFF868E96),
                         icon: user == null ? Icons.login_rounded : Icons.logout_rounded,
+                        modeBadge: user == null ? "Buka Semua Fitur" : null,
                         onPressed: () async {
-                          if (user != null) {
-                            await FirebaseAuth.instance.signOut();
+                          if (user == null) {
+                            await _openLoginPage();
+                            return;
                           }
+                          await FirebaseAuth.instance.signOut();
                           if (!context.mounted) return;
                           Navigator.pushReplacement(
                             context,

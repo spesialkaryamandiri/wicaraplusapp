@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:wicaraplusapp/connectivity_service.dart';
 import 'package:wicaraplusapp/login_page.dart';
@@ -35,13 +36,22 @@ class _ERaporPageState extends State<ERaporPage> {
     if (mounted) setState(() {});
   }
 
+  User? get _safeCurrentUser {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> handleManualSync() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _safeCurrentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Mode Luring Tamu: Masuk ke akun Anda terlebih dahulu untuk menyinkronkan data ke cloud.',
+            'Mode Tamu (Lokal): Masuk ke akun Anda terlebih dahulu untuk menyinkronkan data ke cloud.',
           ),
           duration: Duration(seconds: 3),
         ),
@@ -85,7 +95,7 @@ class _ERaporPageState extends State<ERaporPage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _safeCurrentUser;
 
     return Scaffold(
       appBar: AppBar(
@@ -417,7 +427,7 @@ class _GuestOfflineBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Mode Luring (Tamu)',
+                  'Mode Tamu • Penyimpanan Lokal',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
@@ -426,7 +436,7 @@ class _GuestOfflineBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 const Text(
-                  'Hasil latihan tersimpan di perangkat ini. Masuk untuk mencadangkan ke akun.',
+                  'Hasil latihan tersimpan di perangkat ini. Masuk akun untuk mencadangkan & sinkronisasi ke cloud.',
                   style: TextStyle(fontSize: 12),
                 ),
               ],

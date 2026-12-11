@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:wicaraplusapp/app_version_config.dart';
 import 'package:wicaraplusapp/login_page.dart';
+import 'package:wicaraplusapp/main.dart';
 import 'package:wicaraplusapp/register_page.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -28,12 +29,12 @@ class _SplashScreenState extends State<SplashScreen>
     _animController.forward();
 
     if (_isActive) {
-      // Fase sudah aktif → lanjut ke halaman utama setelah 3 detik
+      // Fase sudah aktif → langsung masuk ke halaman utama (tanpa syarat masuk)
       Future.delayed(const Duration(seconds: 3), () {
         if (mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const LoginPage()),
+            MaterialPageRoute(builder: (_) => const HomePage()),
           );
         }
       });
@@ -141,6 +142,17 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                 ),
                                 child: const Text('Masuk'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const HomePage(),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Lanjut Tanpa Masuk (Fitur Terbatas)',
+                                ),
                               ),
                             ],
                           ),

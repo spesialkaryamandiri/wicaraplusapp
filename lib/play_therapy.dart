@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:wicaraplusapp/app_version_config.dart';
+import 'package:wicaraplusapp/login_page.dart';
 import 'package:wicaraplusapp/subscription_service.dart';
 import 'package:wicaraplusapp/paywall_page.dart';
 import 'package:wicaraplusapp/therapy_progress_service.dart';
@@ -509,6 +510,7 @@ class _PlayTherapyCategoryPageState extends State<PlayTherapyCategoryPage> {
 
 class _PlayTherapyPageState extends State<PlayTherapyPage> {
   final SubscriptionService _subscriptionService = SubscriptionService();
+  bool _isSignedIn = false;
   bool _hasAccess = false;
   bool _autoUnlock = false;
 
@@ -519,12 +521,49 @@ class _PlayTherapyPageState extends State<PlayTherapyPage> {
   }
 
   Future<void> _checkStatus() async {
+    final isSignedIn = _subscriptionService.isSignedIn;
     final access = await _subscriptionService.canAccessAllContent();
     if (!mounted) return;
     setState(() {
+      _isSignedIn = isSignedIn;
       _hasAccess = access;
-      _autoUnlock = AppVersionConfig.hasAutoFullAccess();
+      _autoUnlock = isSignedIn && AppVersionConfig.hasAutoFullAccess();
     });
+  }
+
+  Future<void> _openLoginPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    await _checkStatus();
+  }
+
+  void _showGuestCategoryDialog(TherapyCategory category) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Masuk untuk Membuka Kategori'),
+        content: Text(
+          'Kategori "${category.title}" terkunci dalam Mode Tamu. '
+          'Masuk atau daftar akun untuk membuka seluruh ${playCategories.length} kategori bermain.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openLoginPage();
+            },
+            child: const Text('Masuk / Daftar'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -552,7 +591,8 @@ class _PlayTherapyPageState extends State<PlayTherapyPage> {
         child: Column(
           children: [
             if (_autoUnlock) _buildAutoBanner(),
-            if (!_hasAccess && !_autoUnlock) _buildLockedBanner(),
+            if (!_isSignedIn) _buildGuestBanner(),
+            if (_isSignedIn && !_hasAccess && !_autoUnlock) _buildLockedBanner(),
             const SizedBox(height: 10),
             GridView.builder(
               shrinkWrap: true,
@@ -598,6 +638,56 @@ class _PlayTherapyPageState extends State<PlayTherapyPage> {
               style: const TextStyle(
                   color: Colors.white, fontWeight: FontWeight.w600),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGuestBanner() {
+    final freeCount = playCategories.where((c) => !c.isPremium).length;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.teal.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.teal.shade300),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_open_rounded, color: Colors.teal.shade800),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Tamu • Fitur Terbatas',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Colors.teal.shade900,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$freeCount dari ${playCategories.length} kategori dasar terbuka gratis. Masuk akun untuk akses penuh.',
+                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: _openLoginPage,
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.teal.shade700,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Masuk', style: TextStyle(fontSize: 12)),
           ),
         ],
       ),
@@ -652,16 +742,21 @@ class _PlayTherapyPageState extends State<PlayTherapyPage> {
   }
 
   Widget _buildCategoryCard(TherapyCategory category) {
-    bool isLocked = category.isPremium && !_hasAccess && !_autoUnlock;
+    final bool isLocked =
+        category.isPremium && (!_isSignedIn || (!_hasAccess && !_autoUnlock));
 
     return GestureDetector(
       onTap: () async {
         if (isLocked) {
+          if (!_isSignedIn) {
+            _showGuestCategoryDialog(category);
+            return;
+          }
           final result = await Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const PaywallPage()),
           );
-          
+
           if (result == true) {
             _checkStatus();
           }

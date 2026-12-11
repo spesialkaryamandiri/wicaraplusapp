@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,9 +37,20 @@ class SubscriptionService {
     await Purchases.configure(configuration);
   }
 
+  bool get isSignedIn {
+    if (Firebase.apps.isEmpty) return false;
+    try {
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ─── Cek Status Langganan (Real IAP & Web Midtrans) ─────────────────────
 
   Future<bool> isPremium() async {
+    if (!isSignedIn) return false;
+
     // 1. Cek status premium di Firestore (Sinkronisasi Web Midtrans & Multiplatform)
     try {
       final user = FirebaseAuth.instance.currentUser;
@@ -130,7 +142,7 @@ class SubscriptionService {
   }
 
   Future<bool> isTrialActive() async {
-    if (!AppVersionConfig.isReleaseActive()) return false;
+    if (!isSignedIn || !AppVersionConfig.isReleaseActive()) return false;
 
     final prefs = await SharedPreferences.getInstance();
     final trialStartStr = prefs.getString(_kTrialStartDate);
@@ -161,6 +173,8 @@ class SubscriptionService {
 
   Future<bool> canAccessAllContent() async {
     if (!AppVersionConfig.isReleaseActive()) return false;
+    // Tamu tanpa masuk akun hanya mendapat fitur dasar terbatas.
+    if (!isSignedIn) return false;
     if (AppVersionConfig.hasAutoFullAccess()) return true;
     if (await isPremium()) return true;
     if (await isTrialActive()) return true;
@@ -172,6 +186,7 @@ class SubscriptionService {
   }
 
   Future<bool> shouldShowPaywall() async {
+    if (!isSignedIn) return true;
     if (AppVersionConfig.hasAutoFullAccess()) return false;
     return !(await canAccessAllContent());
   }
